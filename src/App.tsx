@@ -27,13 +27,21 @@ function App() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     container.appendChild(renderer.domElement);
 
-    // Свет со всех сторон
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
-    dirLight.position.set(5, 10, 7);
-    const fillLight = new THREE.DirectionalLight(0xffffff, 0.6);
-    fillLight.position.set(-6, 4, -6);
-    scene.add(ambientLight, dirLight, fillLight);
+    // Студийный свет со всех сторон
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x2a2a35, 0.9);
+    hemiLight.position.set(0, 20, 0);
+
+    const keyLight = new THREE.DirectionalLight(0xfff8f0, 1.8);
+    keyLight.position.set(6, 10, 8);
+
+    const fillLight = new THREE.DirectionalLight(0xdbeafe, 1.0);
+    fillLight.position.set(-7, 5, 5);
+
+    const rimLight = new THREE.DirectionalLight(0xffffff, 1.4);
+    rimLight.position.set(0, 7, -9);
+
+    scene.add(ambientLight, hemiLight, keyLight, fillLight, rimLight);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -45,6 +53,59 @@ function App() {
       'cartrera_mii.obj',
       (obj) => {
         if (isCancelled) return;
+
+        // Удаляем служебные виджеты рига (лишние точки вокруг машины)
+        const rigWidgets: THREE.Object3D[] = [];
+        obj.traverse((child) => {
+          if (child.name.startsWith('WGT-CarRig')) {
+            rigWidgets.push(child);
+          }
+        });
+        rigWidgets.forEach((w) => w.parent?.remove(w));
+
+        // Назначаем цвета по именам материалов из OBJ
+        const materialColors: Record<
+          string,
+          { color: number; specular?: number; shininess?: number; opacity?: number }
+        > = {
+          Body: { color: 0xc8102e, specular: 0xffffff, shininess: 90 },
+          Wing: { color: 0x1a1c20, specular: 0x555555, shininess: 60 },
+          Carbon2: { color: 0x1f2228, specular: 0x444444, shininess: 50 },
+          Details: { color: 0x1a1c20, specular: 0x555555, shininess: 50 },
+          Material: { color: 0x22252b, specular: 0x444444, shininess: 40 },
+          'Material.001': { color: 0x2a2e36, specular: 0x555555, shininess: 50 },
+          Glass: { color: 0x111827, specular: 0xffffff, shininess: 120, opacity: 0.45 },
+          Light_glass: { color: 0xe5e7eb, specular: 0xffffff, shininess: 120, opacity: 0.55 },
+          Caliper: { color: 0xf59e0b, specular: 0xffffff, shininess: 70 },
+          Roter: { color: 0x88929b, specular: 0xffffff, shininess: 100 },
+          Wheel_red: { color: 0x262930, specular: 0x777777, shininess: 60 },
+          Wheel_Blue: { color: 0x262930, specular: 0x777777, shininess: 60 },
+          interior: { color: 0x202228, specular: 0x222222, shininess: 20 },
+          RecaroSpeed: { color: 0x262930, specular: 0x222222, shininess: 20 },
+          'RecaroSpeed.001': { color: 0x262930, specular: 0x222222, shininess: 20 },
+          color2: { color: 0x2b2f38, specular: 0x444444, shininess: 40 },
+        };
+
+        obj.traverse((child) => {
+          if (!(child instanceof THREE.Mesh)) return;
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          mats.forEach((mat) => {
+            if (!(mat instanceof THREE.MeshPhongMaterial)) return;
+            const cfg = materialColors[mat.name] ?? {
+              color: 0x333740,
+              specular: 0x444444,
+              shininess: 50,
+            };
+            mat.color.setHex(cfg.color);
+            mat.specular.setHex(cfg.specular ?? 0x555555);
+            mat.shininess = cfg.shininess ?? 60;
+            if (cfg.opacity !== undefined) {
+              mat.transparent = true;
+              mat.opacity = cfg.opacity;
+            }
+            mat.needsUpdate = true;
+          });
+        });
 
         // Автомасштаб и центрирование модели
         const box = new THREE.Box3().setFromObject(obj);
