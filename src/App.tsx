@@ -42,6 +42,7 @@ function App() {
   const autoRotateRef = useRef(false);
 
   const [isLoading, setIsLoading] = useState(true);
+  const [loadInfo, setLoadInfo] = useState('');
   const [selectedColor, setSelectedColor] = useState<CarColor>(CAR_COLORS[0]);
   const [activeView, setActiveView] = useState('3/4');
   const [autoRotate, setAutoRotate] = useState(false);
@@ -104,82 +105,96 @@ function App() {
 
     const objLoader = new OBJLoader();
     objLoader.load(
-      'cartrera_mii.obj',
+      `${import.meta.env.BASE_URL}cartrera_mii.obj`,
       (obj) => {
         if (isCancelled) return;
-
-        // Удаляем служебные виджеты рига
-        const rigWidgets: THREE.Object3D[] = [];
-        obj.traverse((child) => {
-          if (child.name.startsWith('WGT-CarRig')) {
-            rigWidgets.push(child);
-          }
-        });
-        rigWidgets.forEach((w) => w.parent?.remove(w));
-
-        const materialColors: Record<
-          string,
-          { color: number; specular?: number; shininess?: number; opacity?: number }
-        > = {
-          Body: { color: CAR_COLORS[0].value, specular: 0xffffff, shininess: 90 },
-          Wing: { color: 0x1a1c20, specular: 0x555555, shininess: 60 },
-          Carbon2: { color: 0x1f2228, specular: 0x444444, shininess: 50 },
-          Details: { color: 0x1a1c20, specular: 0x555555, shininess: 50 },
-          Material: { color: 0x22252b, specular: 0x444444, shininess: 40 },
-          'Material.001': { color: 0x2a2e36, specular: 0x555555, shininess: 50 },
-          Glass: { color: 0x111827, specular: 0xffffff, shininess: 120, opacity: 0.45 },
-          Light_glass: { color: 0xe5e7eb, specular: 0xffffff, shininess: 120, opacity: 0.55 },
-          Caliper: { color: 0xf59e0b, specular: 0xffffff, shininess: 70 },
-          Roter: { color: 0x88929b, specular: 0xffffff, shininess: 100 },
-          Wheel_red: { color: 0x262930, specular: 0x777777, shininess: 60 },
-          Wheel_Blue: { color: 0x262930, specular: 0x777777, shininess: 60 },
-          interior: { color: 0x202228, specular: 0x222222, shininess: 20 },
-          RecaroSpeed: { color: 0x262930, specular: 0x222222, shininess: 20 },
-          'RecaroSpeed.001': { color: 0x262930, specular: 0x222222, shininess: 20 },
-          color2: { color: 0x2b2f38, specular: 0x444444, shininess: 40 },
-        };
-
-        obj.traverse((child) => {
-          if (!(child instanceof THREE.Mesh)) return;
-          const mats = Array.isArray(child.material) ? child.material : [child.material];
-          mats.forEach((mat) => {
-            if (!(mat instanceof THREE.MeshPhongMaterial)) return;
-            const cfg = materialColors[mat.name] ?? {
-              color: 0x333740,
-              specular: 0x444444,
-              shininess: 50,
-            };
-            mat.color.setHex(cfg.color);
-            mat.specular.setHex(cfg.specular ?? 0x555555);
-            mat.shininess = cfg.shininess ?? 60;
-            if (cfg.opacity !== undefined) {
-              mat.transparent = true;
-              mat.opacity = cfg.opacity;
+        try {
+          // Удаляем служебные виджеты рига
+          const rigWidgets: THREE.Object3D[] = [];
+          obj.traverse((child) => {
+            if (child.name.startsWith('WGT-CarRig')) {
+              rigWidgets.push(child);
             }
-            if (mat.name === 'Body') {
-              bodyMaterialsRef.current.push(mat);
-            }
-            mat.needsUpdate = true;
           });
-        });
+          rigWidgets.forEach((w) => w.parent?.remove(w));
 
-        // Автомасштаб и центрирование модели
-        const box = new THREE.Box3().setFromObject(obj);
-        const maxDim = Math.max(...box.getSize(new THREE.Vector3()).toArray());
-        if (maxDim > 0) obj.scale.setScalar(5 / maxDim);
+          const materialColors: Record<
+            string,
+            { color: number; specular?: number; shininess?: number; opacity?: number }
+          > = {
+            Body: { color: CAR_COLORS[0].value, specular: 0xffffff, shininess: 90 },
+            Wing: { color: 0x1a1c20, specular: 0x555555, shininess: 60 },
+            Carbon2: { color: 0x1f2228, specular: 0x444444, shininess: 50 },
+            Details: { color: 0x1a1c20, specular: 0x555555, shininess: 50 },
+            Material: { color: 0x22252b, specular: 0x444444, shininess: 40 },
+            'Material.001': { color: 0x2a2e36, specular: 0x555555, shininess: 50 },
+            Glass: { color: 0x111827, specular: 0xffffff, shininess: 120, opacity: 0.45 },
+            Light_glass: { color: 0xe5e7eb, specular: 0xffffff, shininess: 120, opacity: 0.55 },
+            Caliper: { color: 0xf59e0b, specular: 0xffffff, shininess: 70 },
+            Roter: { color: 0x88929b, specular: 0xffffff, shininess: 100 },
+            Wheel_red: { color: 0x262930, specular: 0x777777, shininess: 60 },
+            Wheel_Blue: { color: 0x262930, specular: 0x777777, shininess: 60 },
+            interior: { color: 0x202228, specular: 0x222222, shininess: 20 },
+            RecaroSpeed: { color: 0x262930, specular: 0x222222, shininess: 20 },
+            'RecaroSpeed.001': { color: 0x262930, specular: 0x222222, shininess: 20 },
+            color2: { color: 0x2b2f38, specular: 0x444444, shininess: 40 },
+          };
 
-        obj.updateMatrixWorld(true);
-        const scaledBox = new THREE.Box3().setFromObject(obj);
-        const center = scaledBox.getCenter(new THREE.Vector3());
-        obj.position.sub(center);
+          obj.traverse((child) => {
+            if (!(child instanceof THREE.Mesh)) return;
+            const mats = Array.isArray(child.material) ? child.material : [child.material];
+            mats.forEach((mat) => {
+              if (!(mat instanceof THREE.MeshPhongMaterial)) return;
+              const cfg = materialColors[mat.name] ?? {
+                color: 0x333740,
+                specular: 0x444444,
+                shininess: 50,
+              };
+              mat.color.setHex(cfg.color);
+              mat.specular.setHex(cfg.specular ?? 0x555555);
+              mat.shininess = cfg.shininess ?? 60;
+              if (cfg.opacity !== undefined) {
+                mat.transparent = true;
+                mat.opacity = cfg.opacity;
+              }
+              if (mat.name === 'Body') {
+                bodyMaterialsRef.current.push(mat);
+              }
+              mat.needsUpdate = true;
+            });
+          });
 
-        loadedObject = obj;
-        scene.add(obj);
-        setIsLoading(false);
+          // Автомасштаб и центрирование модели
+          const box = new THREE.Box3().setFromObject(obj);
+          const maxDim = Math.max(...box.getSize(new THREE.Vector3()).toArray());
+          if (maxDim > 0) obj.scale.setScalar(5 / maxDim);
+
+          obj.updateMatrixWorld(true);
+          const scaledBox = new THREE.Box3().setFromObject(obj);
+          const center = scaledBox.getCenter(new THREE.Vector3());
+          obj.position.sub(center);
+
+          loadedObject = obj;
+          scene.add(obj);
+        } finally {
+          setIsLoading(false);
+        }
       },
-      undefined,
-      () => {
-        if (!isCancelled) setIsLoading(false);
+      (xhr) => {
+        if (isCancelled) return;
+        if (xhr.total > 0) {
+          const pct = Math.round((xhr.loaded / xhr.total) * 100);
+          setLoadInfo(`${pct}%`);
+        } else {
+          const mb = (xhr.loaded / (1024 * 1024)).toFixed(1);
+          setLoadInfo(`${mb} MB`);
+        }
+      },
+      (err) => {
+        console.error('Ошибка загрузки модели:', err);
+        if (!isCancelled) {
+          setLoadInfo('Ошибка загрузки');
+        }
       }
     );
 
@@ -271,8 +286,11 @@ function App() {
             Вращайте машину мышью, колесо — приближение
           </div>
           {isLoading && (
-            <div className="stage-loader">
+            <div className="stage-loader" style={{ flexDirection: 'column', gap: '10px' }}>
               <div className="loader" />
+              {loadInfo && (
+                <div style={{ color: '#9ca3af', fontSize: '13px' }}>{loadInfo}</div>
+              )}
             </div>
           )}
         </main>
